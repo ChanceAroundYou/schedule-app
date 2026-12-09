@@ -126,6 +126,10 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    // 本地单测跑在 JVM 上，android.jar 里的 org.json 全是「调用即抛」的桩
+    // （RuntimeException: Method optLong not mocked），
+    // 小组件快照解析这类纯逻辑测试根本跑不起来。补一份真实实现。
+    testImplementation 'org.json:json:20231013'
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
