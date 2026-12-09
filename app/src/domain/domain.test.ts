@@ -649,6 +649,29 @@ test('日期小点：当天没做完的都算，做完了的不亮', () => {
   assert.deepEqual([...undoneLoads(s).entries()].sort(), lit.map((d) => [d, 1]));
 });
 
+test('日期小点：跟随成员筛选，全部成员合并统计', () => {
+  const tasks = [
+    { ...makeTask({ id: 'a-open', title: '成员A未完成', date: T }), createdBy: 'u1' },
+    { ...makeTask({ id: 'a-done', title: '成员A已完成', date: T, done: true }), createdBy: 'u1' },
+    { ...makeTask({ id: 'b-open', title: '成员B未完成', date: T }), createdBy: 'u2' },
+  ];
+  const base = stateWith(tasks, { meId: 'u1', users: { u2: { name: '成员B', nickname: null } } });
+  const allMembers = { ...base, meId: 'u1', tasks: Object.fromEntries(Object.entries(base.tasks).map(([id, task]) => [id, { ...task }])), ui: { ...base.ui, creator: 'all' } };
+
+  assert.equal(undoneDates(allMembers).has(T), true, '全部成员：任一成员未完成就亮点');
+
+  const onlyA = { ...base, meId: 'u1', tasks: Object.fromEntries(Object.entries(base.tasks).map(([id, task]) => [id, { ...task }])), ui: { ...base.ui, creator: 'me' } };
+  assert.equal(undoneDates(onlyA).has(T), true, '成员A自己还有未完成任务时亮点');
+  onlyA.tasks['a-open'].done = true;
+  assert.equal(undoneDates(onlyA).has(T), false, '成员A完成后，成员B未完成不应点亮');
+  assert.equal(undoneDates(allMembers).has(T), true, '恢复全部成员统计后，成员B未完成仍点亮');
+
+  const onlyB = { ...base, meId: 'u1', tasks: Object.fromEntries(Object.entries(base.tasks).map(([id, task]) => [id, { ...task }])), ui: { ...base.ui, creator: 'u2' } };
+  assert.equal(undoneDates(onlyB).has(T), true, '单独筛选成员B时统计B的未完成任务');
+  onlyB.tasks['b-open'].done = true;
+  assert.equal(undoneDates(onlyB).has(T), false, '成员B完成后不再点亮');
+});
+
 test('日期小点：逾期那天亮，没日期的任务不算任何一天', () => {
   const past = D.addDays(T, -4);
   const s = stateWith([

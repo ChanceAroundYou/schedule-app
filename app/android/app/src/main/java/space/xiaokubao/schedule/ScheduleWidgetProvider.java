@@ -452,7 +452,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                选中/未选中同一套做法）—— 日期条的高度因此恒定。只在该有的那天
                才挂上去会把那一格撑高，整条日期条就会高低不齐。 */
             chip.setInt(R.id.chip_dot, "setBackgroundResource",
-                    dayHasUndone(snap, iso, today) ? R.drawable.widget_undone_dot : 0);
+                    dayHasUndone(snap, iso, WidgetPrefs.selectedCreator(c)) ? R.drawable.widget_undone_dot : 0);
             scaleView(chip, R.id.chip_dot, 4, k);
             // 星期是固定的，**不用白色**（白字在没有底的星期上会看不见）；
             // 选中时只把它染成主绿做轻微提示（用户 2026-10-14 第八轮）。
@@ -543,9 +543,9 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
     /* ============ 「这天还有没做完的」仅检查日程任务 ============ */
 
     /** Calendar markers must not depend on the independent habit/check-in feature. */
-    static boolean dayHasUndone(WidgetSnapshot snap, String iso, String today) {
-        for (WTask t : snap.tasks) {
-            if (iso.equals(t.date) && !t.done) return true;
+    static boolean dayHasUndone(WidgetSnapshot snap, String iso, String creator) {
+        for (WTask t : filteredTasks(snap, iso, creator)) {
+            if (!t.done) return true;
         }
         return false;
     }
