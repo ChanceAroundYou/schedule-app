@@ -2,15 +2,17 @@
  * Topbar.tsx —— 顶栏 + 日程页副header + 搜索框
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, CloudOff, Loader2, Users } from 'lucide-react';
 import type { LocalState } from '../../domain/types.ts';
+import type { SearchHit } from '../../domain/model.ts';
 import * as D from '../../domain/date.ts';
-import { useOutsideClose, useOnline } from '../hooks.ts';
+import { useOutsideClose, useOnline, useEscape } from '../hooks.ts';
 import { CalMenu } from '../Calendars.tsx';
 import { Btn, Dropdown } from '../kit.tsx';
 import { JumpPop } from './JumpPop.tsx';
-import { SearchInput, useSearchValue } from './SearchInput.tsx';
+import { SearchInput } from './SearchInput.tsx';
+import { SearchPop } from './SearchPop.tsx';
 import { creatorOptions } from './creatorOptions.ts';
 
 /* ============================ 筛选器 ============================ */
@@ -146,10 +148,11 @@ export function CalSubheader({ state, jump, setJump, onView, onShift, onToday, o
 
 /* ============================== 顶栏 ============================== */
 
-export function Topbar({ state, narrow, searchOpen, setSearchOpen, onSearch, creatorFilter }: {
+export function Topbar({ state, narrow, searchOpen, setSearchOpen, onSearchPick, creatorFilter }: {
   state: LocalState; narrow: boolean;
   searchOpen: boolean; setSearchOpen: (v: boolean) => void;
-  onSearch: (kw: string) => void;
+  /** 点下拉里某条结果：由 Workbench 跳到对应那一天 */
+  onSearchPick: (hit: SearchHit) => void;
   /**
    * 窄屏才有的槽：日程页「按创建者筛选」。
    *
@@ -161,11 +164,16 @@ export function Topbar({ state, narrow, searchOpen, setSearchOpen, onSearch, cre
 }) {
   const ui = state.ui;
   const online = useOnline();
-  const [kw, setKw] = useSearchValue(ui.search, onSearch);
+  /* 2026-12-24 全库搜索：**关键词只留在顶栏本地**，不再写进 ui.search 去过滤
+     底页。底页（日/周/月/今天/逾期…）纹丝不动，下拉实时列全库命中，点一条
+     才跳转（由 onSearchPick 执行）。 */
+  const [kw, setKw] = useState('');
   /** 搜索键自己。搜索槽的 outside-close 要拿它当例外，否则点它关不掉 */
   const searchBtn = useRef<HTMLButtonElement>(null);
   /** 整个搜索槽（钮 + 输入框）。outside-close 认它，点输入框里面不算点到外面 */
   const slotRef = useRef<HTMLDivElement>(null);
+  /** 搜索框本体，给下拉结果浮层当定位锚点（桌面 / 窄屏张开后都是它） */
+  const searchBoxRef = useRef<HTMLDivElement>(null);
   useOutsideClose(slotRef, searchOpen, () => setSearchOpen(false), searchBtn);
   /* 输入框**一直在 DOM 里**（靠宽度 0 收起），`autoFocus` 只在挂载那一下生效 ——
      所以张开时得自己把焦点送进去。不送的话：键盘用户 Tab 不到、Esc 那条路也是断的。 */
@@ -174,6 +182,13 @@ export function Topbar({ state, narrow, searchOpen, setSearchOpen, onSearch, cre
     const el = slotRef.current?.querySelector('input');
     if (el) el.focus();
   }, [searchOpen]);
+  /* 窄屏：搜索浮条由 keyboard.ts 的 Esc 逐层关（more → search → jump → drawer）；
+     下拉跟着 searchOpen 一起消失。桌面端搜索框常驻，没有这一层，Esc 单独收起下拉。 */
+  useEscape(!narrow && !!kw, () => setKw(''));
+  /* 点浮层外面只清关键词 —— 窄屏搜索框本身的收起由 slotRef 那条 outside-close
+     负责，两条各管各的，不会「点关闭钮时一条刚关、另一条又把它翻回来」。 */
+  const clearSearch = () => setKw('');
+  const pick = (hit: SearchHit) => { onSearchPick(hit); setKw(''); setSearchOpen(false); };
 
   // 标题写**具体日期**，不写「日 / 周 / 月」。后者跟侧栏那一项重复，
   // 而用户在日程页真正想确认的就是「我现在看的是哪天」。
@@ -248,7 +263,7 @@ export function Topbar({ state, narrow, searchOpen, setSearchOpen, onSearch, cre
             ref={slotRef}
           >
             <div className={"search-slot-field"}>
-              <SearchInput kw={kw} setKw={setKw} />
+              <SearchInput kw={kw} setKw={setKw} boxRef={searchBoxRef} />
             </div>
             {/* 这里不用 `IconBtn`：它要 `children`，而这个钮**故意没有图标**
                 （图标归框，否则收起和张开是两枚、尺寸位置迟早对不上）。
@@ -264,8 +279,17 @@ export function Topbar({ state, narrow, searchOpen, setSearchOpen, onSearch, cre
             />
           </div>
         ) : (
-          <SearchInput kw={kw} setKw={setKw} />
+          <SearchInput kw={kw} setKw={setKw} boxRef={searchBoxRef} />
         )}
+        {/* 全库搜索下拉：窄屏要先张开搜索框才弹，桌面常驻 */}
+        <SearchPop
+          open={narrow ? searchOpen : true}
+          kw={kw}
+          state={state}
+          anchorRef={searchBoxRef}
+          onPick={pick}
+          onClose={clearSearch}
+        />
 
         {/* 深浅快捷按钮已收进设置页（外观卡）—— 顶栏只留状态，不留入口 */}
 

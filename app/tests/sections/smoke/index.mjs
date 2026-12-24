@@ -31,5 +31,6 @@ export const sectionFiles = [
   './sections/smoke/27.mjs',
   './sections/smoke/28.mjs',
   './sections/smoke/29.mjs',
+  './sections/smoke/30.mjs',
   './sections/smoke/26.mjs',
 ];

@@ -296,6 +296,27 @@
 .jp-bad { margin-top: 8px; font-size: 11.5px; color: var(--danger); }
 .jp-bad[hidden] { display: none; }
 
+/* 全库搜索结果下拉（2026-12-24）：外观整档复用 .jump-pop，只改宽/内边距 + 条目。
+   高度按结果条数自适应，最多 SEARCH_LIMIT 条 + 滚动，窄屏不撑破视口。 */
+.search-pop {
+  width: min(320px, calc(100vw - 16px));
+  padding: 6px;
+}
+.sp-list { max-height: min(380px, 60vh); overflow-y: auto; }
+.sp-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; padding: 7px 9px; border: none; border-radius: var(--r-sm);
+  background: none; color: var(--text); text-align: left; cursor: pointer;
+}
+.sp-item:hover { background: var(--panel-3); }
+.sp-item.done { opacity: .55; }
+.sp-title { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-meta { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sp-empty, .sp-more {
+  padding: 10px 9px; font-size: 12px; color: var(--text-3); text-align: center;
+}
+.sp-more { border-top: 1px solid var(--border); padding: 7px 9px 3px; }
+
 .search-box {
   display: flex; align-items: center; gap: 6px;
   /* 高度 30px —— 和旁边的日程集键、视图切换键**一模一样**

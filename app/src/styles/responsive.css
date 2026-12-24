@@ -186,6 +186,8 @@ body.sheet-open .tab:active { background: none; }
   /* 位置交给 JS（见 JumpPop.tsx）；这里只管宽度，别再加 left/right —— 那正是
      「面板被推出屏幕外」的老病根。 */
   .jump-pop { width: min(300px, calc(100vw - 20px)); }
+  /* 搜索结果下拉比找日期略宽，好让任务标题 + 日期一行读完 */
+  .jump-pop.search-pop { width: min(320px, calc(100vw - 20px)); }
   /* 「日期 + 时间」面板与找日期同一套格子，宽度口径一致 */
   .when-pop { width: min(300px, calc(100vw - 20px)); }
   .jp-cell { height: 34px; line-height: 28px; font-size: 13.5px; }

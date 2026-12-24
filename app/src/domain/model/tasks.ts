@@ -7,6 +7,7 @@ import * as D from '../date.ts';
 import { isGone, isTrashed } from './visibility.ts';
 import { plain } from './richText.ts';
 import { AI_ACTOR } from '../people.ts';
+import { repeatLabel, seriesRootOf } from '../repeat.ts';
 
 /**
  * 这条任务算「谁创建的」。
@@ -203,4 +204,79 @@ export function nextOrder(s: LocalState, date: string | null): number {
     if (t.date === date && !t.time && t.order != null && t.order > mx) mx = t.order;
   }
   return mx + 1;
+}
+
+/* --------------------------------------------------------------- 全库搜索 */
+
+/** 下拉最多列几条 —— 关键词太泛（如「的」）时不至于刷屏 */
+export const SEARCH_LIMIT = 30;
+
+export interface SearchHit {
+  /** 这条结果的代表任务 id（重复系列里取「离今天最近一期」那条的 id） */
+  id: string;
+  title: string;
+  date: string | null;
+  /** 重复规则文案（如「每月 29 号」）；非重复为空 */
+  repeat: string;
+  done: boolean;
+  /** 点这条结果要跳到的日期；null = 待办箱 */
+  jumpDate: string | null;
+}
+
+/**
+ * 全库搜索（2026-12-24 用户需求）。
+ *
+ * 和 `tasksOn` / `todayTasks` 那些「先框定范围、再用 matches 收窄」的就地过滤
+ * 不同，这里是**跨全部时间、全部成员**扫一遍 `liveTasks`：
+ *   - 命中判据复用同一个 `matches`（标题或备注、剥富文本标签、忽略大小写）；
+ *   - 不看 `ui.creator`（用户拍板：搜就是搜全部人的）；
+ *   - 重复任务按 `seriesRootOf` 归组，一个系列只出一条，挑**离今天最近的一期**
+ *     （今天或未来最近；全在过去则取最近过去的一期），带 `repeatLabel` 提示；
+ *   - 按离今天由近到远排（同距离未来优先），无日期的排最后，最多 SEARCH_LIMIT 条。
+ *
+ * 纯函数：不写 store、不改 ui.search —— 打字时底页纹丝不动，只在下拉里预览。
+ */
+export function searchTasks(s: LocalState, kw: string): { hits: SearchHit[]; truncated: boolean } {
+  const k = (kw || '').trim();
+  if (!k) return { hits: [], truncated: false };
+  const today = D.today();
+
+  const groups = new Map<string, Task[]>();
+  for (const t of liveTasks(s)) {
+    if (!matches(t, k)) continue;
+    /* 重复任务并进同一组；非重复各自成组（用 solo: 前缀避免和 seriesId 撞） */
+    const root = seriesRootOf(t);
+    const key = root ? ('series:' + root) : ('solo:' + t.id);
+    const arr = groups.get(key);
+    if (arr) arr.push(t);
+    else groups.set(key, [t]);
+  }
+
+  const hits: SearchHit[] = [];
+  for (const arr of groups.values()) {
+    const dated = arr.filter((t) => !!t.date)
+      .sort((a, b) => a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : 0);
+    /* 今天或未来最近的一期；没有就取过去最近的一期；再不行取首条 */
+    const pick = dated.find((t) => t.date! >= today) || dated[dated.length - 1] || arr[0];
+    const rep = arr.find((t) => t.repeat && t.repeat.unit !== 'none')?.repeat;
+    hits.push({
+      id: pick.id,
+      title: pick.title,
+      date: pick.date,
+      repeat: rep ? repeatLabel(rep) : '',
+      done: !!pick.done,
+      jumpDate: pick.date,
+    });
+  }
+
+  hits.sort((a, b) => {
+    const ka = a.date ? Math.abs(D.diffDays(a.date, today)) : 1e9;
+    const kb = b.date ? Math.abs(D.diffDays(b.date, today)) : 1e9;
+    if (ka !== kb) return ka - kb;
+    if (a.date && b.date && a.date !== b.date) return a.date < b.date ? 1 : -1; // 同距：未来优先
+    return a.title.localeCompare(b.title);
+  });
+
+  const truncated = hits.length > SEARCH_LIMIT;
+  return { hits: hits.slice(0, SEARCH_LIMIT), truncated };
 }

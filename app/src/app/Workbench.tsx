@@ -30,6 +30,7 @@ import * as T from '../ui/theme.ts';
 import { useConfirm } from '../ui/kit.tsx';
 import { DndProvider, useTimelineDrag } from '../ui/dndkit.tsx';
 import { Shell, Topbar, CalSubheader, CreatorFilter, QuickAdd } from '../ui/Shell.tsx';
+import type { SearchHit } from '../domain/model.ts';
 import { InviteSheet } from '../ui/Calendars.tsx';
 import { ProjectSheet } from '../ui/overlays/ProjectSheet.tsx';
 import { DeleteRepeatSheet, type DeleteRepeatChoice } from '../ui/kit/DeleteRepeatSheet.tsx';
@@ -238,10 +239,12 @@ function Workbench({ user, onLogout, onUserChange }: { user: PublicUser | null; 
     onUserChange,
   });
 
-  // 搜索词只有一个写入方（顶栏那个框 / 浮条）。用 useCallback 定住身份，
-  // 否则 useSearchValue 里那个 effect 会每渲染跑一遍（它的依赖里有 onSearch）。
-  const onSearch = useCallback((kw: string) => {
-    if (kw !== store.get().ui.search) store.setUi({ search: kw });
+  // 2026-12-24 全库搜索：打字时关键词只留在顶栏本地、不写 ui.search，底页
+  // 不再被就地过滤。只有点下拉里某条结果才跳过去，并顺带清空任何旧搜索词。
+  // 用 useCallback 定住身份，免得 Topbar 那边的 effect 每渲染重跑。
+  const onSearchPick = useCallback((hit: SearchHit) => {
+    if (hit.jumpDate) store.setUi({ nav: 'calendar', view: 'day', cursor: hit.jumpDate, search: '' });
+    else store.setUi({ nav: 'inbox', search: '' });
   }, []);
 
   return (
@@ -268,7 +271,7 @@ function Workbench({ user, onLogout, onUserChange }: { user: PublicUser | null; 
               narrow={narrow}
               searchOpen={searchOpen}
               setSearchOpen={setSearchOpen}
-              onSearch={onSearch}
+              onSearchPick={onSearchPick}
               /* 窄屏的「按创建者筛选」挂在顶栏标题右边 —— 副header 在手机宽度上
                  塞不进它（塞了会把视图切换挤到第二行、日历少 40px）。
                  传 `scoped`：成员清单要和侧栏勾选的日程集一致。 */

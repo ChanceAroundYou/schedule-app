@@ -14,7 +14,7 @@
  * 尺寸和位置不可能对不上。
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Ref } from 'react';
 import { Search, X } from 'lucide-react';
 import { useDebounced } from '../hooks.ts';
 import { Input } from '../kit.tsx';
@@ -27,11 +27,13 @@ export function useSearchValue(initial: string, onSearch: (kw: string) => void) 
   return [kw, setKw] as const;
 }
 
-export function SearchInput({ kw, setKw, autoFocus }: {
+export function SearchInput({ kw, setKw, autoFocus, boxRef }: {
   kw: string; setKw: (v: string) => void; autoFocus?: boolean;
+  /** 搜索框本体，给下拉结果浮层当定位锚点（桌面 / 窄屏张开后都是它） */
+  boxRef?: Ref<HTMLDivElement>;
 }) {
   return (
-    <div className="search-box">
+    <div className="search-box" ref={boxRef}>
       <span className="search-ico"><Search size={16} /></span>
       <Input
         type="text"

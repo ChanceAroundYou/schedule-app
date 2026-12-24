@@ -176,7 +176,10 @@ export function normalizeUi(raw: Partial<UiPrefs> | undefined): UiPrefs {
   if (!ui.cursor) ui.cursor = D.today();
   if (ui.nav === 'notes') ui.nav = 'today';
   if (!NAV_ALL.includes(ui.nav)) ui.nav = 'today';
-  ui.search = ui.search || '';
+  /* 搜索词同样是**瞬时状态**（2026-12-24 全库搜索改造）：现在搜索只弹下拉、
+     不写 ui.search 去过滤底页。旧版本可能往这里存过词，不清零的话升级后
+     底页会继续被那个看不见的旧词过滤，而搜索框却是空的。 */
+  ui.search = '';
   // 旧版遗留的键直接丢掉。走 unknown 中转是必须的 —— UiPrefs 没有索引签名，
   // 直接 as Record<string, unknown> 会被严格模式拦下。
   const bag = ui as unknown as Record<string, unknown>;
