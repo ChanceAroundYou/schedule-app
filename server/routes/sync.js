@@ -43,6 +43,12 @@ module.exports = {
       status: 200,
       body: {
         ...state, applied, rejected,
+        /**
+         * 服务器当前时间（毫秒）。客户端据此算出「本机时钟 − 服务器时钟」的偏移，
+         * 之后的 op 一律用校准后的时间打戳，避免坏时钟的改动被 code='clock' 挡在
+         * 发件箱里死循环（校准时间也不会让已经落库的旧字段时间戳变大，见 clock.ts）。
+         */
+        serverTime: Date.now(),
         cals: calendars.listMine(userId),
         /**
          * 我的私有打卡集 id。**不在 cals 里**（那个列表是给侧栏用的，打卡页

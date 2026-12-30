@@ -95,4 +95,9 @@ export interface SyncResponse {  cursor: number;
    * 缺这一桶就是「叫不出别人的名字」，来源 tag 显示「?」，别的都不受影响。
    */
   users?: Record<string, { name: string; nickname: string | null }>;
+  /**
+   * 服务器当前时间（毫秒）。用于客户端时钟对表；可选，老服务端不带时
+   * 保持原有「留着等校准」的行为，不炸。
+   */
+  serverTime?: number;
 }

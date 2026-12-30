@@ -7,6 +7,7 @@ import * as store from '../data/store.ts';
 import { deviceId } from '../data/device.ts';
 import { findConflicts } from '../domain/merge.ts';
 import { handleRejected } from './rejected.ts';
+import { calibrateClock } from './clock.ts';
 import { OPS_PER_CALL } from './constants.ts';
 
 /**
@@ -40,7 +41,15 @@ async function round(forceSnapshot: boolean): Promise<RoundResult> {
     ops,
   });
 
-  if (res.rejected && res.rejected.length) handleRejected(res.rejected);
+  // 每轮都对表（哪怕这轮没有退回），让之后本地新写的 op 从源头就带上校准时间
+  calibrateClock(res.serverTime);
+  // clock 退回的 op 会按 serverTime 重签留在发件箱，`reclocked` 算进「有进展」，
+  // 让 syncNow 紧接着再推一轮、不必等兜底轮询。
+  // 只有真有退回时才调 handleRejected —— 空退回时不碰 clockBlocked，
+  // 老服务端场景下那条「时间不准」才不会只闪一轮就被清掉。
+  const reclocked = res.rejected && res.rejected.length
+    ? handleRejected(res.rejected, res.serverTime)
+    : 0;
 
   store.ackOps(res.applied || []);
 
@@ -68,7 +77,7 @@ async function round(forceSnapshot: boolean): Promise<RoundResult> {
   if (!store.get().clockBlocked.length) store.setError(null);
 
   return {
-    progressed: store.get().outbox.length < before || (res.changes || []).length > 0,
+    progressed: store.get().outbox.length < before || (res.changes || []).length > 0 || reclocked > 0,
     truncated: res.truncated === true,
     habitsCalChanged,
   };

@@ -20,6 +20,7 @@ import { freshStore, CAL } from './testenv.ts';
 
 const store = await import('../data/store.ts');
 const { handleRejected } = await import('./rejected.ts');
+const { calibrateClock, resetClock } = await import('./clock.ts');
 
 /** 往发件箱里压 n 条改动，返回它们的 opId（顺序就是将来推送的顺序） */
 function seedOps(n: number): string[] {
@@ -98,4 +99,55 @@ test('只有 forbidden 时不许提「本机时间」—— 两套措辞不许�
   const ids = seedOps(1);
   handleRejected([{ opId: ids[0], code: 'forbidden', reason: 'x' }]);
   assert.doesNotMatch(store.get().lastError ?? '', /时间/);
+});
+
+/* ------------------------------------------------ 对表 + 重签（解死循环） */
+
+const DAY = 24 * 3600 * 1000;
+
+test('clock 退回带 serverTime：op 重签成服务器时间、留在发件箱、红条消失', () => {
+  freshStore();
+  resetClock();
+  const serverNow = Date.now();
+  const badTs = serverNow + 14 * DAY;   // 模拟设备快了两周时写出的 op
+  calibrateClock(badTs);
+  const ids = seedOps(2);
+  assert.equal(store.get().outbox[0].ts, badTs, '造出来的 op 确实盖着坏时间');
+
+  const reclocked = handleRejected(
+    [{ opId: ids[0], code: 'clock', reason: '偏差超 24 小时' }],
+    serverNow,
+  );
+  assert.equal(reclocked, 1, '报告重签了一条');
+  assert.deepEqual(store.get().outbox.map((o) => o.opId), ids, '一条都不许丢，仍在发件箱');
+  assert.ok(Math.abs(store.get().outbox[0].ts - serverNow) < 1000, 'op 已重签为服务器时间');
+  assert.equal(store.get().outbox[1].ts, badTs, '没被退回的那条不动');
+  assert.deepEqual(store.get().clockBlocked, [], '不再被时钟阻塞');
+  assert.equal(store.get().lastError, null, '红条自行消失');
+  resetClock();
+});
+
+test('重签时本地 _ts 一起降回来，免得「来自未来」的时间戳压住别人的改动', () => {
+  freshStore();
+  resetClock();
+  const serverNow = Date.now();
+  const badTs = serverNow + 14 * DAY;
+  calibrateClock(badTs);
+  const ids = seedOps(1);
+  assert.equal(store.get().tasks['t0']._ts.title, badTs, '本地 _ts 起初也是坏时间');
+
+  handleRejected([{ opId: ids[0], code: 'clock', reason: 'x' }], serverNow);
+  assert.ok(Math.abs(store.get().tasks['t0']._ts.title - serverNow) < 1000,
+    '本地 _ts 跟着 op 一起改，否则其他设备后来的正常改动永远比不过它');
+  resetClock();
+});
+
+test('重签后新增的 op 从源头就用对表后的时间', () => {
+  freshStore();
+  resetClock();
+  const serverNow = Date.now();
+  calibrateClock(serverNow);
+  seedOps(1);
+  assert.ok(Math.abs(store.get().outbox[0].ts - serverNow) < 1000);
+  resetClock();
 });

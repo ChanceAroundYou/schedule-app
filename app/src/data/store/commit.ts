@@ -9,6 +9,7 @@ import { canWrite } from '../../domain/types.ts';
 import { writeFields } from '../../domain/merge.ts';
 import { hydrateTask, hydrateHabit, hydrateHabitGroup, hydrateProject, roleOf, newOpId } from '../../domain/model.ts';
 import { deviceId } from '../device.ts';
+import { clockNow } from '../../sync/clock.ts';
 import { state, calOf, rawBucket, emit } from './core.ts';
 import { persist } from './persist.ts';
 import { deny } from './deny.ts';
@@ -41,7 +42,7 @@ export function commitMany(items: Change[]): void {
   if (blocked.length) deny(blocked);
   if (!writable.length) return;
 
-  const ts = Date.now();
+  const ts = clockNow();
   const dev = deviceId();
 
   for (const it of writable) {

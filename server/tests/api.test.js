@@ -659,6 +659,15 @@ test('设备时钟偏差超 24 小时的 op 被退回，并标明 code=clock', a
   assert.strictEqual((await snapshot()).tasks.t10.title, '来自未来');
 });
 
+test('/api/sync 回传 serverTime，供客户端对表、解 clock 死循环', async () => {
+  const before = Date.now();
+  const r = await push([]);
+  const after = Date.now();
+  assert.equal(typeof r.body.serverTime, 'number', '必须带服务器当前时间');
+  assert.ok(r.body.serverTime >= before && r.body.serverTime <= after,
+    'serverTime 要是这一刻的服务器时间，客户端才好算偏移');
+});
+
 test('一条时钟异常的 op 不拖垮同批的其他改动', async () => {
   const bad = op('t12', { title: '坏时钟' }, 365 * 24 * HOUR, 'devA');
   const good = op('t13', { title: '正常' }, 0, 'devB');

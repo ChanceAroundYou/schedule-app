@@ -31,7 +31,7 @@ export { addConflicts, dismissConflict } from './conflicts.ts';
 export { setUi, setSyncing, setError, setClockBlocked,
   selStart, selCancel, selToggle, selAll } from './ui.ts';
 export { applyRemote, flattenSnapshot, type RemoteChange } from './remote.ts';
-export { setCursor, ackOps } from './sync-state.ts';
+export { setCursor, ackOps, reclockOps } from './sync-state.ts';
 export {
   addTask, toggleTask, patchTask, deleteTask, deleteOne, deleteSeriesFrom,
   seriesEndOf, restoreTask, purgeTask, emptyTrash,

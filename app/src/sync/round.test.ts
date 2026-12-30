@@ -176,6 +176,35 @@ test('没有时钟阻塞时，上一轮留下的错误该清掉（红条不该�
   assert.equal(store.get().lastError, null);
 });
 
+test('坏时钟 op 被 clock 退回后重签，下一轮用校准时间重推、红条自行消失', async () => {
+  const { resetClock, calibrateClock } = await import('./clock.ts');
+  freshStore();
+  resetClock();
+  const serverNow = Date.now();
+  const badTs = serverNow + 14 * 24 * 3600 * 1000;
+  calibrateClock(badTs);              // 模拟设备快两周时写出的 op
+  const ids = seed(1);
+  assert.equal(store.get().outbox[0].ts, badTs);
+
+  // 第一轮：服务端以 clock 退回，并带上正确的 serverTime
+  const r1 = await oneRound(() => ({
+    ...idleSync(1),
+    serverTime: serverNow,
+    rejected: [{ opId: ids[0], code: 'clock', reason: '偏差超 24 小时' }],
+  }));
+  assert.equal(r1.progressed, true, '重签算「有进展」，让 syncNow 接着推下一轮');
+  assert.equal(store.get().outbox.length, 1, '改动仍在发件箱，没丢');
+  assert.ok(Math.abs(store.get().outbox[0].ts - serverNow) < 1000, '已重签为服务器时间');
+  assert.equal(store.get().lastError, null, '红条已消失');
+
+  // 第二轮：重推的 op 时间戳正常（服务端这才会收下、不再判 clock）
+  const r2 = await oneRound(() => idleSync(2));
+  assert.equal(r2.calls.length, 1);
+  const pushedTs = (r2.calls[0].body as { ops: { ts: number }[] }).ops[0].ts;
+  assert.ok(Math.abs(pushedTs - serverNow) < 1000, '重推时盖的是校准后的时间，不再是两周后');
+  resetClock();
+});
+
 test('「这一轮有没有推进」三件事都算：发件箱变短、收到新变更、都没有', async () => {
   freshStore();
   const ids = seed(2);
